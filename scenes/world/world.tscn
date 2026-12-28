@@ -1,5 +1,5 @@
 
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
 
@@ -11,6 +11,9 @@ ambient_light_color = Color(0.35, 0.28, 0.5, 1)
 ambient_light_energy = 0.6
 
 [sub_resource type="BoxShape3D" id="GroundCollision"]
+size = Vector3(100, 1, 100)
+
+[sub_resource type="BoxMesh" id="GroundMesh"]
 size = Vector3(100, 1, 100)
 
 [node name="World" type="Node3D"]
@@ -26,15 +29,12 @@ shadow_enabled = true
 [node name="Ground" type="StaticBody3D" parent="."]
 
 [node name="GroundMesh" type="MeshInstance3D" parent="Ground"]
-mesh = BoxMesh.new()
+mesh = SubResource("GroundMesh")
 position = Vector3(0, -0.5, 0)
 
 [node name="GroundCollision" type="CollisionShape3D" parent="Ground"]
 position = Vector3(0, -0.5, 0)
 shape = SubResource("GroundCollision")
 
-[node name="PlayerSpawn" type="Marker3D" parent="."]
-position = Vector3(0, 1, 0)
-
 [node name="Player" parent="." instance=ExtResource("1_player")]
-position = Vector3(0, 1, 0)
+position = Vector3(0, 0, 0)
