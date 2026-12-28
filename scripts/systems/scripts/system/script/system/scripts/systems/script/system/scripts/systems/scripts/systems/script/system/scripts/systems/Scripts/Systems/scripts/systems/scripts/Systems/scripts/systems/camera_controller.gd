@@ -1,48 +1,41 @@
-
 extends SpringArm3D
 class_name BoneshiftCamera
 
-@export var target: Node3D
-@export var follow_speed: float = 8.0
-@export var camera_distance: float = 7.0
-@export var camera_height: float = 3.5
-@export var mouse_sensitivity: float = 0.003
+@export var follow_speed: float = 6.0
+@export var height_offset: float = 4.5
+@export var camera_distance: float = 9.0
 
-var camera: Camera3D
-var yaw: float = 0.0
-var pitch: float = -0.25
+var target: Node3D
+
 
 func _ready() -> void:
     spring_length = camera_distance
+    rotation_degrees.x = -20.0
 
-    camera = Camera3D.new()
-    camera.name = "Camera3D"
-    add_child(camera)
+    var players := get_tree().get_nodes_in_group("player")
+    if players.size() > 0:
+        target = players[0]
 
-    position.y = camera_height
+    var camera := get_node_or_null("Camera3D") as Camera3D
+    if camera:
+        camera.current = true
+
 
 func _process(delta: float) -> void:
     if not is_instance_valid(target):
+        find_target()
         return
 
+    var destination := target.global_position + Vector3(0, height_offset, 0)
+
     global_position = global_position.lerp(
-        target.global_position,
+        destination,
         clampf(follow_speed * delta, 0.0, 1.0)
     )
 
-    rotation.y = yaw
-    rotation.x = pitch
 
-func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventMouseMotion:
-        if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-            yaw -= event.relative.x * mouse_sensitivity
-            pitch -= event.relative.y * mouse_sensitivity
-            pitch = clampf(pitch, -1.0, 0.3)
+func find_target() -> void:
+    var players := get_tree().get_nodes_in_group("player")
 
-func set_camera_distance(value: float) -> void:
-    camera_distance = clampf(value, 3.0, 12.0)
-    spring_length = camera_distance
-
-func set_camera_target(new_target: Node3D) -> void:
-    target = new_target
+    if players.size() > 0:
+        target = players[0]
