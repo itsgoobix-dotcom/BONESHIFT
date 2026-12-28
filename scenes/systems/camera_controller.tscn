@@ -1,0 +1,11 @@
+
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/camera_controller.gd" id="1_camera"]
+
+[node name="CameraController" type="SpringArm3D"]
+spring_length = 9.0
+script = ExtResource("1_camera")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
