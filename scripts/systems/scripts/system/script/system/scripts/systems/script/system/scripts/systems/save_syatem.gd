@@ -1,80 +1,113 @@
 
 extends Node
-class_name InventorySystem
+class_name SaveSystem
 
-signal inventory_changed
-signal item_added(item_id: String, quantity: int)
-signal item_removed(item_id: String, quantity: int)
-signal inventory_full
+signal save_completed
+signal load_completed
+signal save_failed
 
-@export var max_slots: int = 30
-@export var max_stack_size: int = 99
+const SAVE_PATH := "user://boneshift_save.json"
 
-var items: Dictionary = {}
+func save_game(
+    player: Node,
+    experience: Node,
+    inventory: Node,
+    coins: int
+) -> void:
+    if not is_instance_valid(player):
+        save_failed.emit()
+        return
 
-func add_item(item_id: String, quantity: int = 1) -> bool:
-    if item_id.is_empty() or quantity <= 0:
-        return false
+    var save_data := {
+        "version": 1,
+        "player": {
+            "position": [
+                player.global_position.x,
+                player.global_position.y,
+                player.global_position.z
+            ],
+            "health": player.get("health"),
+            "max_health": player.get("max_health"),
+            "move_speed": player.get("move_speed")
+        },
+        "experience": {
+            "level": experience.get("level") if is_instance_valid(experience) else 1,
+            "current_xp": experience.get("current_xp") if is_instance_valid(experience) else 0,
+            "required_xp": experience.get("required_xp") if is_instance_valid(experience) else 100,
+            "stat_points": experience.get("stat_points") if is_instance_valid(experience) else 0
+        },
+        "coins": coins,
+        "inventory": inventory.get_inventory() if is_instance_valid(inventory) else {}
+    }
 
-    var current_quantity: int = items.get(item_id, 0)
-    var available_capacity := max_slots * max_stack_size
-    var total_items := get_total_quantity()
+    var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 
-    if total_items + quantity > available_capacity:
-        inventory_full.emit()
-        return false
+    if file == null:
+        save_failed.emit()
+        return
 
-    items[item_id] = current_quantity + quantity
+    file.store_string(JSON.stringify(save_data, "\t"))
+    file.close()
 
-    item_added.emit(item_id, quantity)
-    inventory_changed.emit()
+    save_completed.emit()
 
-    return true
+func load_game(
+    player: Node,
+    experience: Node,
+    inventory: Node
+) -> Dictionary:
+    if not FileAccess.file_exists(SAVE_PATH):
+        return {}
 
-func remove_item(item_id: String, quantity: int = 1) -> bool:
-    if quantity <= 0:
-        return false
+    var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 
-    if not items.has(item_id):
-        return false
+    if file == null:
+        return {}
 
-    var current_quantity: int = items[item_id]
+    var parsed = JSON.parse_string(file.get_as_text())
+    file.close()
 
-    if current_quantity < quantity:
-        return false
+    if typeof(parsed) != TYPE_DICTIONARY:
+        return {}
 
-    current_quantity -= quantity
+    var data: Dictionary = parsed
 
-    if current_quantity <= 0:
-        items.erase(item_id)
-    else:
-        items[item_id] = current_quantity
+    if is_instance_valid(player):
+        var player_data: Dictionary = data.get("player", {})
+        var pos: Array = player_data.get("position", [])
 
-    item_removed.emit(item_id, quantity)
-    inventory_changed.emit()
+        if pos.size() == 3:
+            player.global_position = Vector3(
+                float(pos[0]),
+                float(pos[1]),
+                float(pos[2])
+            )
 
-    return true
+        if player_data.has("health"):
+            player.set("health", player_data["health"])
 
-func has_item(item_id: String, quantity: int = 1) -> bool:
-    return items.get(item_id, 0) >= quantity
+        if player_data.has("max_health"):
+            player.set("max_health", player_data["max_health"])
 
-func get_item_quantity(item_id: String) -> int:
-    return items.get(item_id, 0)
+        if player_data.has("move_speed"):
+            player.set("move_speed", player_data["move_speed"])
 
-func get_total_quantity() -> int:
-    var total := 0
+    if is_instance_valid(experience):
+        var xp_data: Dictionary = data.get("experience", {})
+        experience.set("level", xp_data.get("level", 1))
+        experience.set("current_xp", xp_data.get("current_xp", 0))
+        experience.set("required_xp", xp_data.get("required_xp", 100))
+        experience.set("stat_points", xp_data.get("stat_points", 0))
 
-    for quantity in items.values():
-        total += quantity
+    if is_instance_valid(inventory):
+        var saved_items: Dictionary = data.get("inventory", {})
+        inventory.items = saved_items.duplicate()
 
-    return total
+    load_completed.emit()
+    return data
 
-func get_unique_item_count() -> int:
-    return items.size()
-
-func clear_inventory() -> void:
-    items.clear()
-    inventory_changed.emit()
-
-func get_inventory() -> Dictionary:
-    return items.duplicate()
+func delete_save() -> void:
+    if FileAccess.file_exists(SAVE_PATH):
+        DirAccess.remove_absolute(
+            ProjectSettings.globalize_path(SAVE_PATH)
+        )
