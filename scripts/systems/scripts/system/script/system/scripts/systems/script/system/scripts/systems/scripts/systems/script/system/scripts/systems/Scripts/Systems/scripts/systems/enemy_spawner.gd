@@ -2,53 +2,59 @@
 extends Node3D
 class_name EnemySpawner
 
-signal enemy_spawned(enemy: Node3D)
-signal spawn_limit_reached
-
-@export var player: Node3D
+@export var enemy_scene: PackedScene
 @export var spawn_radius: float = 18.0
-@export var minimum_distance: float = 10.0
-@export var maximum_enemies: int = 25
-@export var spawn_interval: float = 2.0
+@export var spawn_interval: float = 4.0
+@export var max_enemies: int = 12
 
-@export var enemy_scenes: Array[PackedScene] = []
-
-var active_enemies: Array[Node3D] = []
+var player: Node3D
 var spawn_timer: float = 0.0
-var spawning_enabled: bool = true
+var active_enemies: Array[Node3D] = []
+
+
+func _ready() -> void:
+    find_player()
+    spawn_timer = 2.0
+
 
 func _process(delta: float) -> void:
-    if not spawning_enabled:
-        return
-
-    if not is_instance_valid(player):
-        return
-
     spawn_timer -= delta
 
     if spawn_timer <= 0.0:
         spawn_timer = spawn_interval
         spawn_enemy()
 
+
+func find_player() -> void:
+    var players := get_tree().get_nodes_in_group("player")
+
+    if players.size() > 0:
+        player = players[0]
+
+
 func spawn_enemy() -> void:
+    if not is_instance_valid(player):
+        find_player()
+
+    if not is_instance_valid(player):
+        return
+
+    if enemy_scene == null:
+        push_warning("EnemySpawner: No enemy scene assigned")
+        return
+
     clean_enemy_list()
 
-    if active_enemies.size() >= maximum_enemies:
-        spawn_limit_reached.emit()
+    if active_enemies.size() >= max_enemies:
         return
 
-    if enemy_scenes.is_empty():
-        push_warning("EnemySpawner: No enemy scenes assigned")
-        return
-
-    var scene := enemy_scenes.pick_random()
-    var enemy := scene.instantiate() as Node3D
+    var enemy := enemy_scene.instantiate() as Node3D
 
     if enemy == null:
         return
 
     var angle := randf_range(0.0, TAU)
-    var distance := randf_range(minimum_distance, spawn_radius)
+    var distance := randf_range(spawn_radius * 0.7, spawn_radius)
 
     var offset := Vector3(
         cos(angle) * distance,
@@ -60,24 +66,16 @@ func spawn_enemy() -> void:
     enemy.global_position = player.global_position + offset
 
     active_enemies.append(enemy)
-    enemy.tree_exited.connect(on_enemy_removed.bind(enemy))
 
-    enemy_spawned.emit(enemy)
+    if enemy.has_signal("died"):
+        enemy.died.connect(_on_enemy_died)
 
-func on_enemy_removed(enemy: Node3D) -> void:
+
+func _on_enemy_died(enemy: Node3D) -> void:
     active_enemies.erase(enemy)
+
 
 func clean_enemy_list() -> void:
     active_enemies = active_enemies.filter(
         func(enemy): return is_instance_valid(enemy)
     )
-
-func set_spawning_enabled(enabled: bool) -> void:
-    spawning_enabled = enabled
-
-func clear_all_enemies() -> void:
-    for enemy in active_enemies:
-        if is_instance_valid(enemy):
-            enemy.queue_free()
-
-    active_enemies.clear()
