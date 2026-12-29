@@ -14,9 +14,18 @@ var joystick_knob: ColorRect
 
 
 func _ready() -> void:
+    add_to_group("mobile_controls")
     create_controls()
+    connect_to_player()
     get_viewport().size_changed.connect(update_positions)
     update_positions()
+
+
+func connect_to_player() -> void:
+    var players := get_tree().get_nodes_in_group("player")
+
+    if players.size() > 0:
+        players[0].mobile_controls = self
 
 
 func create_controls() -> void:
@@ -39,13 +48,11 @@ func create_controls() -> void:
     attack_button = Button.new()
     attack_button.text = "ATTACK"
     attack_button.custom_minimum_size = Vector2(100, 100)
-    attack_button.add_theme_font_size_override("font_size", 18)
     root.add_child(attack_button)
 
     jump_button = Button.new()
     jump_button.text = "JUMP"
     jump_button.custom_minimum_size = Vector2(85, 85)
-    jump_button.add_theme_font_size_override("font_size", 16)
     root.add_child(jump_button)
 
     attack_button.button_down.connect(_attack_pressed)
@@ -69,7 +76,7 @@ func _input(event: InputEvent) -> void:
         if event.pressed and event.position.distance_to(joystick_center) < joystick_radius * 1.5:
             joystick_active = true
             update_joystick(event.position)
-        elif not event.pressed:
+        elif not event.pressed and joystick_active:
             joystick_active = false
             joystick_input = Vector2.ZERO
             reset_joystick()
